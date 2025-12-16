@@ -1,67 +1,88 @@
 import csv
+import json
 import os
 
-DATA_FOLDER = "data"
-BOOKS_FILE = os.path.join(DATA_FOLDER, "books.csv")
-BORROWERS_FILE = os.path.join(DATA_FOLDER, "borrowers.csv")
+from models.book import Book
 
-def create_data_folder():
-    if not os.path.exists(DATA_FOLDER):
-        os.makedirs(DATA_FOLDER)
+folder = "data"
+books_file_csv = os.path.join(folder, "books.csv")
+books_file_json = os.path.join(folder, "books.json")
 
-def load_books():
-    create_data_folder()
-    books = []
-    if os.path.exists(BOOKS_FILE):
+def make_folder():
+    if not os.path.exists(folder):
+        os.makedirs(folder)
+
+def load_books_from_files():
+    make_folder()
+    all_books = []
+
+    if os.path.exists(books_file_csv):
         try:
-            with open(BOOKS_FILE, "r", encoding="utf-8") as f:
-                reader = csv.reader(f)
-                next(reader, None)  # пропустить заголовок
+            with open(books_file_csv, "r", encoding="utf-8") as file:
+                reader = csv.reader(file)
+                next(reader, None)  # skip header
                 for row in reader:
-                    if row:
+                    if len(row) == 5:
                         book = Book(int(row[0]), row[1], row[2], int(row[3]), row[4])
-                        books.append(book)
+                        all_books.append(book)
+
         except:
-            print("Не удалось загрузить книги. Начинаем с пустой библиотеки.")
-    return books
+            print("Could not read CSV file.")
 
-def save_books(books):
-    with open(BOOKS_FILE, "w", encoding="utf-8", newline='') as f:
-        writer = csv.writer(f)
-        writer.writerow(["ID", "Title", "Author", "Year", "Available"])
-        for book in books:
-            writer.writerow(book.to_list())
+    if not all_books and os.path.exists(books_file_json):
+        try:
+            with open(books_file_json, "r", encoding="utf-8") as file:
+                data = json.load(file)
+                for item in data:
+                    book = Book(item["id"], item["title"], item["author"], item["year"], item["available"])
+                    all_books.append(book)
+        except:
+            print("Could not read JSON file.")
 
-def get_number(text, min_val=None):
+    return all_books
+
+def save_books_to_files(books_list):
+
+    make_folder()
+
+    try:
+        with open(books_file_csv, "w", encoding="utf-8", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(["ID", "Title", "Author", "Year", "Available"])
+            for b in books_list:
+                writer.writerow(b.get_list())
+    except:
+        print("Error saving CSV")
+
+    # Save to JSON
+    try:
+        data_to_save = []
+        for b in books_list:
+            data_to_save.append({
+                "id": b.book_id,
+                "title": b.title,
+                "author": b.author,
+                "year": b.year,
+                "available": b.available
+            })
+        with open(books_file_json, "w", encoding="utf-8") as file:
+            json.dump(data_to_save, file, indent=4)
+    except:
+        print("Error saving JSON")
+
+def get_number(message):
     while True:
         try:
-            num = int(input(text))
-            if min_val is not None and num < min_val:
-                print(f"Число должно быть не меньше {min_val}")
-                continue
+            num = int(input(message))
             return num
         except:
-            print("Введите правильное число!")
+            print("Please enter a valid number!")
 
-def get_text(text):
+def get_text(message):
     while True:
-        s = input(text).strip()
-        if s != "":
-            return s
-        print("Поле не может быть пустым!")
+        text = input(message).strip()
+        if text != "":
+            return text
+        print("This field cannot be empty!")
 
-def show_menu():
-    print("\n" + "="*40)
-    print("     БИБЛИОТЕКА - МЕНЮ")
-    print("="*40)
-    print("1. Добавить книгу")
-    print("2. Показать все книги")
-    print("3. Изменить книгу")
-    print("4. Удалить книгу")
-    print("5. Выдать книгу")
-    print("6. Вернуть книгу")
-    print("7. Анализ: книги по алфавиту")
-    print("8. Анализ: только доступные книги")
-    print("9. Анализ: сколько книг выдано")
-    print("0. Выход и сохранение")
-    print("="*40)
+
